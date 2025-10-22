@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My India Travel Map</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    #map { height: 90vh; }
+    .btn { margin: 4px; padding: 8px; }
+  </style>
+</head>
+<body>
+  <h2>🚩 My Travel Map (India)</h2>
+  <div>
+    <button onclick="setMode('visited')" class="btn">Visited</button>
+    <button onclick="setMode('wishlist')" class="btn">Want to Visit</button>
+  </div>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const DEFAULT_CENTER = [22.9734, 78.6569]; // India center
+    const DEFAULT_ZOOM = 5;
+
+    let mode = 'visited'; // default mode
+    let markers = [];
+    let markerData = JSON.parse(localStorage.getItem("markerData") || "[]");
+
+    // Set map
+    var map = L.map('map').setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Restore saved markers
+    markerData.forEach(addMarker);
+
+    // Handle map click to add marker
+    map.on('click', function(e) {
+      let place = prompt('Enter place name/notes:');
+      if (!place) return;
+      markerData.push({lat: e.latlng.lat, lng: e.latlng.lng, type: mode, label: place});
+      localStorage.setItem("markerData", JSON.stringify(markerData));
+      addMarker(markerData[markerData.length - 1]);
+    });
+
+    function addMarker(data) {
+      let icon = data.type === 'visited'
+        ? 'red' : 'blue';
+      let marker = L.marker([data.lat, data.lng], {
+        icon: L.icon({
+          iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${icon}.png`,
+          iconSize: [25, 41], iconAnchor: [12, 41],
+          popupAnchor: [1, -34], shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
+        })
+      }).addTo(map).bindPopup(`<b>${data.label}</b><br>${data.type}`);
+      markers.push(marker);
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      alert("Mode: " + mode.toUpperCase());
+    }
+  </script>
+</body>
+</html>
