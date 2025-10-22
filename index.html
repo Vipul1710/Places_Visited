@@ -6,61 +6,108 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <style>
-    #map { height: 90vh; }
-    .btn { margin: 4px; padding: 8px; }
+    #map { height: 90vh; margin: 0 auto; max-width: 900px; }
+    body { font-family: Arial, sans-serif; text-align: center; padding: 10px; }
+    h2 { margin: 10px 0; }
+    .custom-popup {
+      text-align: center;
+      min-width: 140px;
+    }
+    .map-btn {
+      margin: 6px 4px;
+      padding: 7px 13px;
+      border: none;
+      border-radius: 18px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 15px;
+      transition: background 0.2s;
+    }
+    .visited-btn { background: #e05a47; color: #fff; }
+    .visited-btn:hover { background: #a63a22; }
+    .wishlist-btn { background: #3b82f6; color: #fff; }
+    .wishlist-btn:hover { background: #16396b; }
+    .remove-btn { background: #eeeeee; color: #333; }
+    .remove-btn:hover { background: #cccccc; }
   </style>
 </head>
 <body>
   <h2>🚩 My Travel Map (India)</h2>
-  <div>
-    <button onclick="setMode('visited')" class="btn">Visited</button>
-    <button onclick="setMode('wishlist')" class="btn">Want to Visit</button>
-  </div>
   <div id="map"></div>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const DEFAULT_CENTER = [22.9734, 78.6569]; // India center
     const DEFAULT_ZOOM = 5;
-
-    let mode = 'visited'; // default mode
     let markers = [];
     let markerData = JSON.parse(localStorage.getItem("markerData") || "[]");
 
-    // Set map
     var map = L.map('map').setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
 
-    // Restore saved markers
-    markerData.forEach(addMarker);
+    // Add saved markers
+    markerData.forEach((data, idx) => addMarker(data, idx));
 
-    // Handle map click to add marker
+    // Map click: immediate popup for type selection
     map.on('click', function(e) {
-      let place = prompt('Enter place name/notes:');
-      if (!place) return;
-      markerData.push({lat: e.latlng.lat, lng: e.latlng.lng, type: mode, label: place});
-      localStorage.setItem("markerData", JSON.stringify(markerData));
-      addMarker(markerData[markerData.length - 1]);
+      if (window.tempMarker) map.removeLayer(window.tempMarker);
+
+      let popupHtml = `
+        <div class="custom-popup">
+          <div>Add a pin here?</div>
+          <button class="map-btn visited-btn" onclick="window.savePin('${e.latlng.lat}', '${e.latlng.lng}', 'visited')">Visited</button>
+          <button class="map-btn wishlist-btn" onclick="window.savePin('${e.latlng.lat}', '${e.latlng.lng}', 'wishlist')">Want to Visit</button>
+        </div>
+      `;
+
+      window.tempMarker = L.marker([e.latlng.lat, e.latlng.lng]).addTo(map);
+      window.tempMarker.bindPopup(popupHtml).openPopup();
+
+      window.savePin = function(lat, lng, type) {
+        const data = {lat: Number(lat), lng: Number(lng), type};
+        markerData.push(data);
+        localStorage.setItem("markerData", JSON.stringify(markerData));
+        addMarker(data, markerData.length - 1);
+        map.removeLayer(window.tempMarker);
+        window.tempMarker = null;
+        window.savePin = null;
+      }
     });
 
-    function addMarker(data) {
-      let icon = data.type === 'visited'
-        ? 'red' : 'blue';
+    // Add a marker and bind popup with remove option
+    function addMarker(data, idx) {
+      let icon = data.type === 'visited' ? 'red' : 'blue';
       let marker = L.marker([data.lat, data.lng], {
         icon: L.icon({
           iconUrl: `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-${icon}.png`,
           iconSize: [25, 41], iconAnchor: [12, 41],
           popupAnchor: [1, -34], shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
         })
-      }).addTo(map).bindPopup(`<b>${data.label}</b><br>${data.type}`);
+      }).addTo(map);
+
+      marker.bindPopup(`
+        <div class="custom-popup">
+          <strong>${data.type === 'visited' ? "Visited!" : "Wishlist"}</strong><br>
+          Lat: ${data.lat.toFixed(3)}, Lng: ${data.lng.toFixed(3)}<br>
+          <button class="map-btn remove-btn" onclick="window.removePin(${idx})">Remove Pin</button>
+        </div>
+      `);
+
       markers.push(marker);
     }
 
-    function setMode(newMode) {
-      mode = newMode;
-      alert("Mode: " + mode.toUpperCase());
-    }
+    window.removePin = function(idx) {
+      map.removeLayer(markers[idx]);
+      markers[idx] = null;
+      markerData.splice(idx, 1);
+      localStorage.setItem("markerData", JSON.stringify(markerData));
+      // Clear and redraw markers to fix indices
+      markers.forEach(m => m && map.removeLayer(m));
+      markers = [];
+      markerData.forEach((data, i) => addMarker(data, i));
+    };
   </script>
 </body>
 </html>
